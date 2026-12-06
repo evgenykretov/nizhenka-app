@@ -13,3 +13,8 @@ local.properties
 /service-account-credentials.json
 /CLAUDE.md
 /.claude/
+
+# Nizhenka release key lives outside git (see tools/release/README.md)
+/app/release.keystore
+*.jks
+*.keystore

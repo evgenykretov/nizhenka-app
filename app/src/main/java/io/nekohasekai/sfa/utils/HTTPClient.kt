@@ -1,6 +1,7 @@
 package io.nekohasekai.sfa.utils
 
 import io.nekohasekai.libbox.Libbox
+import io.nekohasekai.sfa.BuildConfig
 import io.nekohasekai.sfa.ktx.unwrap
 import java.io.Closeable
 import java.util.Locale
@@ -8,7 +9,7 @@ import java.util.Locale
 class HTTPClient : Closeable {
     companion object {
         val userAgent by lazy {
-            var userAgent = "SFA (sing-box "
+            var userAgent = "Nizhenka/" + BuildConfig.VERSION_NAME + " (sing-box "
             userAgent += Libbox.version()
             userAgent += "; language "
             userAgent += Locale.getDefault().toLanguageTag().replace("-", "_")

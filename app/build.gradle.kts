@@ -68,17 +68,18 @@ android {
     }
 
     defaultConfig {
-        applicationId = "io.nekohasekai.sfa"
+        applicationId = "com.nizhenka.app"
         minSdk = 24
         targetSdk = 37
         versionCode = getVersionProps("VERSION_CODE").toInt()
         versionName = getVersionProps("VERSION_NAME")
-        base.archivesName.set("SFA-${versionName}")
+        base.archivesName.set("Nizhenka-${versionName}")
     }
 
     signingConfigs {
         create("release") {
-            storeFile = file("release.keystore")
+            // Nizhenka release key. Point KEYSTORE_FILE at the keystore; never commit it.
+            storeFile = file(System.getenv("KEYSTORE_FILE") ?: "release.keystore")
             storePassword = getProps("KEYSTORE_PASS")
             keyAlias = getProps("ALIAS_NAME")
             keyPassword = getProps("ALIAS_PASS")
@@ -132,7 +133,7 @@ android {
             isEnable = true
             isUniversalApk = true
             reset()
-            include("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
+            include("armeabi-v7a", "arm64-v8a")
         }
     }
 

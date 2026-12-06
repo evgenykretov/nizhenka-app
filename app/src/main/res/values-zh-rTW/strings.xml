@@ -267,7 +267,7 @@
     <string name="local_network_permission_title">區域網路權限</string>
     <string name="local_network_permission_description">Android 17 及更高版本要求區域網路權限才能存取你的 Wi-Fi 或乙太網路。Android 會以「鄰近裝置」權限的名義要求此權限。</string>
     <string name="notification_permission_title">通知權限</string>
-    <string name="notification_permission_required_description">若未授予通知權限，sing-box 無法顯示即時網速。請先授權，或關閉即時網速通知後再啟動服務。</string>
+    <string name="notification_permission_required_description">若未授予通知權限，Nizhenka 無法顯示即時網速。請先授權，或關閉即時網速通知後再啟動服務。</string>
     <string name="root_access_required">需要 Root 權限</string>
     <string name="root_access_denied">Root 權限被拒絕</string>
 
@@ -597,7 +597,7 @@
     <string name="power_report_enable_description">每次執行服務都會儲存一份報告</string>
 
     <!-- Xposed Module -->
-    <string name="xposed_description">sing-box 的特權強化</string>
+    <string name="xposed_description">Nizhenka 的特權強化</string>
     <!-- Privileged Enhancement -->
     <string name="privilege_settings">特權強化</string>
     <string name="privilege_module_title">特權模組</string>
@@ -723,6 +723,6 @@
     <string name="taildrop_no_files_selected">未選擇檔案</string>
     <string name="taildrop_connecting">正在連線…</string>
     <string name="taildrop_dismiss">關閉</string>
-    <string name="taildrop_open_app">開啟 sing-box</string>
+    <string name="taildrop_open_app">開啟 Nizhenka</string>
     <string name="taildrop_notification_title">正在傳送檔案</string>
 </resources>
