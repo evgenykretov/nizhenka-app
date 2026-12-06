@@ -1,0 +1,229 @@
+name: Build Android
+
+# Builds the sing-box native core (pinned to SINGBOX_TAG), the Nizhenka app on top of it,
+# and publishes a GitHub release when the run was started by a `v*` tag.
+# The tag must equal v<VERSION_NAME> from version.properties.
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-android-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  SINGBOX_TAG: v1.14.8
+  GO_VERSION: "1.26.11"
+  NDK_VERSION: r28
+
+jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-latest
+    outputs:
+      version_name: ${{ steps.v.outputs.version_name }}
+      version_code: ${{ steps.v.outputs.version_code }}
+      tag: ${{ steps.v.outputs.tag }}
+      prerelease: ${{ steps.v.outputs.prerelease }}
+    steps:
+      - name: Check out app
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5
+      - name: Read version
+        id: v
+        run: |-
+          VERSION_CODE=$(sed -n 's/^VERSION_CODE=//p' version.properties)
+          VERSION_NAME=$(sed -n 's/^VERSION_NAME=//p' version.properties)
+          TAG="$GITHUB_REF_NAME"
+          if [ "$GITHUB_REF_TYPE" != "tag" ]; then TAG=""; fi
+          if [ -n "$TAG" ] && [ "$TAG" != "v$VERSION_NAME" ]; then
+            echo "::error::tag $TAG does not match VERSION_NAME=$VERSION_NAME in version.properties"
+            exit 1
+          fi
+          PRERELEASE=false
+          case "$VERSION_NAME" in *-*) PRERELEASE=true ;; esac
+          {
+            echo "version_name=$VERSION_NAME"
+            echo "version_code=$VERSION_CODE"
+            echo "tag=$TAG"
+            echo "prerelease=$PRERELEASE"
+          } >> "$GITHUB_OUTPUT"
+
+  libbox:
+    name: Native core (${{ matrix.arch }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        arch:
+          - arm64
+          - arm
+    steps:
+      - name: Check out sing-box
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5
+        with:
+          repository: SagerNet/sing-box
+          ref: ${{ env.SINGBOX_TAG }}
+          fetch-depth: 1
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: false
+      - name: Cache Go modules
+        uses: actions/cache@v4
+        with:
+          path: ~/go/pkg/mod
+          key: libbox-mod-${{ env.SINGBOX_TAG }}-${{ hashFiles('go.sum') }}
+      - name: Cache Go build
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/go-build
+          key: libbox-build-${{ env.SINGBOX_TAG }}-${{ matrix.arch }}
+      - name: Set up Android NDK
+        id: setup-ndk
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: ${{ env.NDK_VERSION }}
+      - name: Set up Java
+        uses: actions/setup-java@03ad4de0992f5dab5e18fcb136590ce7c4a0ac95 # v5.6.0
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Build libbox
+        env:
+          ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
+        run: |-
+          make lib_install
+          export PATH="$PATH:$(go env GOPATH)/bin"
+          go run ./cmd/internal/build_libbox -target android -platform android/${{ matrix.arch }}
+          mkdir -p dist/${{ matrix.arch }}
+          mv libbox.aar libbox-legacy.aar dist/${{ matrix.arch }}
+      - name: Upload library
+        uses: actions/upload-artifact@v4
+        with:
+          name: libbox-android-${{ matrix.arch }}
+          path: dist
+          compression-level: 0
+
+  app:
+    name: App
+    needs:
+      - version
+      - libbox
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      VERSION_NAME: ${{ needs.version.outputs.version_name }}
+      VERSION_CODE: ${{ needs.version.outputs.version_code }}
+      TAG: ${{ needs.version.outputs.tag }}
+      PRERELEASE: ${{ needs.version.outputs.prerelease }}
+    steps:
+      - name: Check out app
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5
+      - name: Check out sing-box (merge tool)
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5
+        with:
+          repository: SagerNet/sing-box
+          ref: ${{ env.SINGBOX_TAG }}
+          fetch-depth: 1
+          path: sing-box-core
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: false
+      - name: Download libraries
+        uses: actions/download-artifact@v4
+        with:
+          pattern: libbox-android-*
+          path: libbox-inputs
+          merge-multiple: true
+      - name: Merge libraries
+        run: |-
+          cd sing-box-core
+          go run ./cmd/internal/merge_aar -output ../libbox.aar ../libbox-inputs/*/libbox.aar
+          go run ./cmd/internal/merge_aar -output ../libbox-legacy.aar ../libbox-inputs/*/libbox-legacy.aar
+      - name: Install libraries
+        run: |-
+          mkdir -p app/libs
+          cp libbox.aar libbox-legacy.aar app/libs/
+      - name: Set up Android NDK
+        id: setup-ndk
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: ${{ env.NDK_VERSION }}
+      - name: Set up Java
+        uses: actions/setup-java@03ad4de0992f5dab5e18fcb136590ce7c4a0ac95 # v5.6.0
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@3f131e8634966bd73d06cc69884922b02e6faf92 # v6.2.0
+        with:
+          cache-provider: basic
+      - name: Prepare signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+          ALIAS_NAME: ${{ secrets.ALIAS_NAME }}
+          ALIAS_PASS: ${{ secrets.ALIAS_PASS }}
+        run: |-
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/nizhenka-release.jks"
+          B64=$(printf 'KEYSTORE_PASS=%s\nALIAS_NAME=%s\nALIAS_PASS=%s\n' "$KEYSTORE_PASS" "$ALIAS_NAME" "$ALIAS_PASS" | base64 -w0)
+          echo "KEYSTORE_FILE=$RUNNER_TEMP/nizhenka-release.jks" >> "$GITHUB_ENV"
+          echo "LOCAL_PROPERTIES=$B64" >> "$GITHUB_ENV"
+      - name: Build
+        env:
+          ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
+          KEYSTORE_FILE: ${{ env.KEYSTORE_FILE }}
+          LOCAL_PROPERTIES: ${{ env.LOCAL_PROPERTIES }}
+        run: |-
+          ./gradlew --build-cache --parallel :app:assembleOtherRelease
+      - name: Collect
+        run: |-
+          mkdir -p dist
+          cp app/build/outputs/apk/other/release/*.apk dist/
+          cat > dist/Nizhenka-version-metadata.json << EOF
+          {
+            "version_code": $VERSION_CODE,
+            "version_name": "$VERSION_NAME"
+          }
+          EOF
+          ls -la dist
+      - name: Inspect APK
+        run: |-
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          APK="dist/Nizhenka-$VERSION_NAME-universal.apk"
+          "$BT/aapt2" dump badging "$APK" | grep -E "^(package|application-label|native-code|sdkVersion|targetSdkVersion):"
+          "$BT/apksigner" verify --print-certs "$APK" | grep -E "Verifies|Signer #1 certificate (DN|SHA-256)"
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Nizhenka-${{ env.VERSION_NAME }}
+          path: dist
+      - name: Publish release
+        if: env.TAG != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |-
+          cat > notes.md << EOF
+          Установите **Nizhenka-${VERSION_NAME}-universal.apk** (подходит для всех телефонов).
+          Профиль добавляется по QR-коду или ссылке из бота: Profiles → + → Scan QR Code.
+
+          Install **Nizhenka-${VERSION_NAME}-universal.apk** (works on all phones).
+          Add your profile with the QR code or link from the bot: Profiles → + → Scan QR Code.
+          EOF
+          gh release create "$TAG" \
+            "dist/Nizhenka-$VERSION_NAME-universal.apk" \
+            dist/Nizhenka-version-metadata.json \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Nizhenka $VERSION_NAME" \
+            --notes-file notes.md \
+            $([ "$PRERELEASE" = true ] && echo --prerelease)
