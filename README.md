@@ -5,7 +5,7 @@ Nizhenka is an Android VPN client for users of the Nizhenka service. It is built
 
 ## Установка
 
-1. Откройте страницу [Releases](../../releases/latest) и скачайте файл `Nizhenka-<версия>-universal.apk`.
+1. Откройте страницу [Releases](../../releases) и скачайте файл `Nizhenka-<версия>-universal.apk`.
 2. Откройте скачанный файл и разрешите установку из этого источника.
 3. Получите персональный QR-код или ссылку профиля у бота (страница установки) и отсканируйте его в приложении:
    **Profiles → + → Scan QR Code**, либо просто откройте ссылку из бота на телефоне.
@@ -15,7 +15,7 @@ Nizhenka is an Android VPN client for users of the Nizhenka service. It is built
 
 ## Install
 
-1. Open [Releases](../../releases/latest) and download `Nizhenka-<version>-universal.apk`.
+1. Open [Releases](../../releases) and download `Nizhenka-<version>-universal.apk`.
 2. Open the file and allow installation from that source.
 3. Get your personal profile QR code or link from the bot (your install page), then scan it in the app:
    **Profiles → + → Scan QR Code**, or just open the link on the phone.
