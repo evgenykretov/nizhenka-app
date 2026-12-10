@@ -177,6 +177,7 @@ jobs:
         run: |-
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/nizhenka-release.jks"
           B64=$(printf 'KEYSTORE_PASS=%s\nALIAS_NAME=%s\nALIAS_PASS=%s\n' "$KEYSTORE_PASS" "$ALIAS_NAME" "$ALIAS_PASS" | base64 -w0)
+          echo "::add-mask::$B64"
           echo "KEYSTORE_FILE=$RUNNER_TEMP/nizhenka-release.jks" >> "$GITHUB_ENV"
           echo "LOCAL_PROPERTIES=$B64" >> "$GITHUB_ENV"
       - name: Build
@@ -202,7 +203,7 @@ jobs:
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           APK="dist/Nizhenka-$VERSION_NAME-universal.apk"
           "$BT/aapt2" dump badging "$APK" | grep -E "^(package|application-label|native-code|sdkVersion|targetSdkVersion):"
-          "$BT/apksigner" verify --print-certs "$APK" | grep -E "Verifies|Signer #1 certificate (DN|SHA-256)"
+          "$BT/apksigner" verify --verbose --print-certs "$APK"
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
